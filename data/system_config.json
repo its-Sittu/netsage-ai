@@ -1,0 +1,13 @@
+{
+  "confidence_threshold": 0.75,
+  "llm_model": "gpt-4o-mini",
+  "max_retries": 2,
+  "audit_log_path": "docs/model_audit_log.md",
+  "cases_path": "data/cases.csv",
+  "hitl_required": true,
+  "llm_enabled": true,
+  "require_human_approval": true,
+  "allow_command_execution": false,
+  "audit_enabled": true,
+  "api_timeout_seconds": 15
+}

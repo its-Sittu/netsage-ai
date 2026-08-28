@@ -1,0 +1,378 @@
+case_id,symptom,topology_note,concept_tag,severity,show_outputs,expected_fault
+NET-001,PC1 cannot reach Server1 in VLAN 30,Router1 (RoaS) -- Switch1 (Trunk) -- PC1/Server1,VLAN / Routing,HIGH,"R1# show ip interface brief
+Interface                  IP-Address      OK? Method Status                Protocol
+GigabitEthernet0/0         unassigned      YES manual up                    up
+GigabitEthernet0/0.10      192.168.10.1    YES manual up                    up
+GigabitEthernet0/0.20      192.168.20.1    YES manual up                    up
+GigabitEthernet0/0.30      192.168.30.1    YES manual administratively down down
+
+R1# show interfaces GigabitEthernet0/0.30
+GigabitEthernet0/0.30 is administratively down, line protocol is down
+  Hardware is Giga Ethernet, address is 0001.9654.a101
+  Internet address is 192.168.30.1/24
+  Encapsulation 802.1Q Virtual LAN, Vlan ID 30.",Subinterface GigabitEthernet0/0.30 is administratively down
+NET-002,VLAN 10 and VLAN 99 traffic leaking / native VLAN mismatch errors in syslog,Switch1 -- Trunk Link (Fa0/24) -- Switch2,Trunking / VLAN,HIGH,"SW1# show interfaces trunk
+Port        Mode             Encapsulation  Status        Native vlan
+Fa0/24      on               802.1q         trunking      1
+
+Port        Vlans allowed on trunk
+Fa0/24      1-4094
+
+SW2# show interfaces trunk
+Port        Mode             Encapsulation  Status        Native vlan
+Fa0/24      on               802.1q         trunking      99
+
+SW1# show logging
+%CDP-4-NATIVE_VLAN_MISMATCH: Native VLAN mismatch discovered on FastEthernet0/24 (1), with Switch2 FastEthernet0/24 (99).",Native VLAN mismatch on trunk link Fa0/24 between SW1 (VLAN 1) and SW2 (VLAN 99)
+NET-003,Host in Accounting dept (VLAN 20) has no network connectivity,Switch1 (Fa0/5) -- PC2 (Accounting VLAN 20),VLAN,MEDIUM,"SW1# show vlan brief
+VLAN Name                             Status    Ports
+---- -------------------------------- --------- -------------------------------
+1    default                          active    Fa0/1, Fa0/2, Fa0/3, Fa0/4
+10   Sales                            active    Fa0/6, Fa0/7
+30   Engineering                      active    Fa0/8, Fa0/9
+1002 fddi-default                     act/unsup
+1003 token-ring-default               act/unsup
+
+SW1# show interfaces FastEthernet0/5 switchport
+Name: Fa0/5
+Switchport: Enabled
+Administrative Mode: static access
+Operational Mode: static access
+Access Mode VLAN: 20 (inactive)",VLAN 20 is missing from the switch VLAN database
+NET-004,PC1 cannot ping local default gateway 10.0.1.1,PC1 (10.0.1.50/24) -- Switch1 -- Router1 (G0/0/0),IP Addressing,HIGH,"R1# show ip interface GigabitEthernet0/0/0
+GigabitEthernet0/0/0 is up, line protocol is up
+  Internet address is 10.0.1.1/28
+  Broadcast address is 10.0.1.15
+  Address determined by setup command
+  MTU is 1500 bytes
+
+R1# show running-config interface GigabitEthernet0/0/0
+interface GigabitEthernet0/0/0
+ ip address 10.0.1.1 255.255.255.240
+ duplex auto
+ speed auto",Incorrect subnet mask on Router1 G0/0/0 (/28 instead of /24)
+NET-005,Management SSH to Switch2 fails from outside local subnet,Admin PC (192.168.10.10) -- Router1 -- Switch2 (192.168.20.2),Switch Management,MEDIUM,"SW2# show ip interface brief
+Interface                  IP-Address      OK? Method Status                Protocol
+Vlan1                      192.168.20.2    YES manual up                    up
+
+SW2# show running-config | include default-gateway
+SW2# show ip default-gateway
+Default gateway is not set",Switch2 is missing the ip default-gateway configuration
+NET-006,HQ Router cannot reach Branch LAN 192.168.50.0/24,HQ_Router (Serial0/0/0) -- ISP/WAN -- Branch_Router,Static Routing,HIGH,"HQ_RTR# show ip route
+Codes: L - local, C - connected, S - static, R - RIP, M - mobile, B - BGP
+Gateway of last resort is not set
+
+     10.0.0.0/8 is variably subnetted, 2 subnets, 2 masks
+C       10.1.1.0/30 is directly connected, Serial0/0/0
+L       10.1.1.1/32 is directly connected, Serial0/0/0
+     192.168.10.0/24 is variably subnetted, 2 subnets, 2 masks
+C       192.168.10.0/24 is directly connected, GigabitEthernet0/0
+L       192.168.10.1/32 is directly connected, GigabitEthernet0/0
+
+HQ_RTR# ping 192.168.50.1
+Type escape sequence to abort.
+Sending 5, 100-byte ICMP Echos to 192.168.50.1, timeout is 2 seconds:
+.....
+Success rate is 0 percent (0/5)",Missing static route to remote destination network 192.168.50.0/24
+NET-007,OSPF adjacency between R1 and R2 fails to form,R1 (GigabitEthernet0/1) -- R2 (GigabitEthernet0/1),OSPF,HIGH,"R1# show ip ospf neighbor
+R1# show ip ospf interface GigabitEthernet0/1
+GigabitEthernet0/1 is up, line protocol is up
+  Internet Address 172.16.1.1/30, Area 0
+  Process ID 1, Router ID 1.1.1.1, Network Type BROADCAST, Cost: 1
+
+R2# show ip ospf interface GigabitEthernet0/1
+GigabitEthernet0/1 is up, line protocol is up
+  Internet Address 172.16.1.2/30, Area 1
+  Process ID 1, Router ID 2.2.2.2, Network Type BROADCAST, Cost: 1
+
+R1# show logging
+%OSPF-4-ERRRCV: Received packet with invalid Area ID 0.0.0.1 from 172.16.1.2 on GigabitEthernet0/1",OSPF Area ID mismatch on connecting link (Area 0 vs Area 1)
+NET-008,OSPF neighbors flapping / stuck in INIT state,R1 (Serial0/1/0) -- R2 (Serial0/1/0),OSPF,HIGH,"R1# show ip ospf interface Serial0/1/0
+Serial0/1/0 is up, line protocol is up
+  Internet Address 10.10.10.1/30, Area 0
+  Timer intervals configured, Hello 10, Dead 40, Wait 40, Retransmit 5
+
+R2# show ip ospf interface Serial0/1/0
+Serial0/1/0 is up, line protocol is up
+  Internet Address 10.10.10.2/30, Area 0
+  Timer intervals configured, Hello 30, Dead 120, Wait 120, Retransmit 5
+
+R1# show logging
+%OSPF-5-ADJCHG: Process 1, Nbr 2.2.2.2 on Serial0/1/0 from FULL to DOWN, Neighbor Down: Dead timer expired",OSPF Hello/Dead timer mismatch on link Serial0/1/0 (10/40 vs 30/120)
+NET-009,EIGRP neighbor relationship not forming between R1 and R2,R1 (G0/0) -- R2 (G0/0),EIGRP,HIGH,"R1# show ip eigrp neighbors
+EIGRP-IPv4 Neighbors for AS(100)
+
+R1# show running-config | section router eigrp
+router eigrp 100
+ network 192.168.12.0
+
+R2# show ip eigrp neighbors
+EIGRP-IPv4 Neighbors for AS(200)
+
+R2# show running-config | section router eigrp
+router eigrp 200
+ network 192.168.12.0",EIGRP Autonomous System (AS) number mismatch (AS 100 vs AS 200)
+NET-010,Web client cannot access HTTP Web Server on 192.168.30.100,Client (192.168.10.50) -- Router1 -- Web Server (192.168.30.100:80),ACL / Security,HIGH,"R1# show ip access-lists
+Extended IP access list FILTER_IN
+    10 permit tcp 192.168.10.0 0.0.0.255 host 192.168.30.100 eq 443
+    20 permit icmp any any (4 matches)
+    30 deny ip any any (128 matches)
+
+R1# show ip interface GigabitEthernet0/1
+GigabitEthernet0/1 is up, line protocol is up
+  Inbound access list is FILTER_IN
+  Outgoing access list is not set",Access List FILTER_IN blocks HTTP port 80 traffic (implicit/explicit deny)
+NET-011,Internal LAN hosts cannot access the Internet through edge router,Internal LAN (192.168.1.0/24) -- Edge_Router -- ISP,NAT / PAT,CRITICAL,"Edge_RTR# show ip nat translations
+Edge_RTR# show running-config | include ip nat
+ip nat inside source list 1 interface GigabitEthernet0/1
+ip access-list standard 1
+ permit 192.168.1.0 0.0.0.255
+
+Edge_RTR# show interfaces GigabitEthernet0/0
+GigabitEthernet0/0 is up, line protocol is up
+  ip nat inside
+
+Edge_RTR# show interfaces GigabitEthernet0/1
+GigabitEthernet0/1 is up, line protocol is up
+  ip nat outside",Missing overload keyword on NAT inside source list configuration
+NET-012,NAT translations not occurring for outbound traffic,LAN -- Router1 (G0/0 inside, G0/1 outside) -- ISP,NAT,HIGH,"R1# show ip nat statistics
+Total active translations: 0 (0 static, 0 dynamic; 0 extended)
+Outside interfaces:
+  GigabitEthernet0/0
+Inside interfaces:
+  GigabitEthernet0/1
+Hits: 0  Misses: 45
+
+R1# show running-config interface GigabitEthernet0/0
+interface GigabitEthernet0/0
+ description LAN Interface
+ ip address 192.168.1.1 255.255.255.0
+ ip nat outside
+
+R1# show running-config interface GigabitEthernet0/1
+interface GigabitEthernet0/1
+ description WAN Interface
+ ip address 203.0.113.2 255.255.255.252
+ ip nat inside",NAT inside and outside interface assignments are reversed
+NET-013,DHCP clients in VLAN 10 fail to obtain IP addresses,Clients -- Switch1 -- Router1 (DHCP Server),DHCP,HIGH,"R1# show ip dhcp pool
+Pool LAN_VLAN10 :
+ Utilization mark (high/low)    : 100 / 0
+ Subnet size (lines/total)      : 1 / 254
+ Total addresses                : 0
+ Leased addresses               : 0
+ Excluded addresses             : 0
+ Pending event                  : none
+
+R1# show running-config | section ip dhcp pool
+ip dhcp pool LAN_VLAN10
+ default-router 192.168.10.1
+ dns-server 8.8.8.8",DHCP pool LAN_VLAN10 is missing the network statement
+NET-014,Port Fa0/1 unexpectedly shut down when user plugged in new laptop,Switch1 (Fa0/1) -- User Laptop,Port Security,HIGH,"SW1# show interfaces FastEthernet0/1 status
+Port      Name               Status       Vlan       Duplex  Speed Type
+Fa0/1                        err-disabled 10           auto   auto 10/100BaseTX
+
+SW1# show port-security interface FastEthernet0/1
+Port Security              : Enabled
+Port Status                : Secure-shutdown
+Violation Mode             : Shutdown
+Aging Time                 : 0 mins
+Aging Type                 : Absolute
+SecureStatic Address Aging : Disabled
+Maximum MAC Addresses      : 1
+Total MAC Addresses        : 1
+Configured MAC Addresses   : 0
+Sticky MAC Addresses       : 1
+Last Source Address:Vlan   : a483.e721.90bc:10
+Security Violation Count   : 1",FastEthernet0/1 is in err-disabled state due to port security MAC address violation
+NET-015,Duplicate IP address conflict reported on router console,Router1 (G0/0) -- Switch1 -- Host A & Host B,IP Addressing,HIGH,"R1# show logging
+%IP-4-DUPADDR: Duplicate address 192.168.1.10 on GigabitEthernet0/0, sourced by 0050.7966.6800
+%IP-4-DUPADDR: Duplicate address 192.168.1.10 on GigabitEthernet0/0, sourced by 00e0.f726.81a1
+
+R1# show ip arp 192.168.1.10
+Protocol  Address          Age (min)  Hardware Addr   Type   Interface
+Internet  192.168.1.10            0   0050.7966.6800  ARPA   GigabitEthernet0/0",Duplicate IP address 192.168.1.10 assigned to multiple host MAC addresses
+NET-016,R2 is not receiving routing updates from R1 running RIP,R1 -- R2 (RIP Routing),RIP,MEDIUM,"R1# show ip protocols
+Routing Protocol is ""rip""
+  Sending updates every 30 seconds, next due in 12 seconds
+  Invalid after 180 seconds, hold down 180, flushed after 240
+  Outgoing update filter list for all interfaces is not set
+  Incoming update filter list for all interfaces is not set
+  Default version control: send version 2, receive version 2
+    Interface             Send  Recv  Triggered RIP  Key-chain
+    GigabitEthernet0/0    2     2
+
+R2# show ip protocols
+Routing Protocol is ""rip""
+  Default version control: send version 1, receive version 1
+    Interface             Send  Recv  Triggered RIP  Key-chain
+    GigabitEthernet0/0    1     1",RIP version mismatch (R1 sends RIPv2 while R2 only receives RIPv1)
+NET-017,VLAN 30 users cannot communicate across Switch Trunk,SW1 (Fa0/24) -- Trunk -- SW2 (Fa0/24),Trunking,HIGH,"SW1# show interfaces trunk
+Port        Mode             Encapsulation  Status        Native vlan
+Fa0/24      on               802.1q         trunking      1
+
+Port        Vlans allowed on trunk
+Fa0/24      10,20
+
+SW2# show interfaces trunk
+Port        Mode             Encapsulation  Status        Native vlan
+Fa0/24      on               802.1q         trunking      1
+
+Port        Vlans allowed on trunk
+Fa0/24      1-4094",VLAN 30 is missing from allowed VLAN list on SW1 trunk port Fa0/24
+NET-018,OSPF adjacency stuck in EXSTART state between R1 and R2,R1 (G0/0) -- R2 (G0/0),OSPF,HIGH,"R1# show ip ospf neighbor
+Neighbor ID     Pri   State           Dead Time   Address         Interface
+2.2.2.2           1   EXSTART/DR      00:00:34    192.168.12.2    GigabitEthernet0/0
+
+R1# show interfaces GigabitEthernet0/0
+GigabitEthernet0/0 is up, line protocol is up
+  MTU 1500 bytes, BW 1000000 Kbit/sec
+
+R2# show interfaces GigabitEthernet0/0
+GigabitEthernet0/0 is up, line protocol is up
+  MTU 1400 bytes, BW 1000000 Kbit/sec",OSPF MTU mismatch between R1 (1500) and R2 (1400) causing neighbor stuck in EXSTART
+NET-019,R1 does not form OSPF neighbor with core switch across G0/2,R1 (G0/2) -- CoreSW (G0/1),OSPF,HIGH,"R1# show ip ospf neighbor
+R1# show ip ospf interface GigabitEthernet0/2
+GigabitEthernet0/2 is up, line protocol is up
+  Internet Address 10.0.0.1/30, Area 0
+  Process ID 1, Router ID 1.1.1.1, Network Type BROADCAST, Cost: 1
+  No entries in the Neighbor list
+  Passive interface, no OSPF packet will be sent or received",GigabitEthernet0/2 configured as OSPF passive interface on a transit link
+NET-020,Server farm backup script unable to connect to storage server 10.10.50.50,App Server (10.10.10.20) -- Firewall Router -- Storage (10.10.50.50),ACL,HIGH,"R1# show ip access-lists BACKUP_ACL
+Extended IP access list BACKUP_ACL
+    10 permit tcp host 10.10.10.20 host 10.10.50.51 eq 22
+    20 deny ip any any (89 matches)
+
+R1# show ip interface GigabitEthernet0/2
+GigabitEthernet0/2 is up, line protocol is up
+  Outgoing access list is BACKUP_ACL",ACL BACKUP_ACL contains incorrect destination IP (10.10.50.51 instead of 10.10.50.50)
+NET-021,Subinterface encapsulation tag mismatch prevents RoaS routing,R1 (G0/0.10) -- Trunk -- Switch1 (VLAN 10),VLAN / Routing,HIGH,"R1# show running-config interface GigabitEthernet0/0.10
+interface GigabitEthernet0/0.10
+ encapsulation dot1Q 100
+ ip address 192.168.10.1 255.255.255.0
+
+SW1# show vlan id 10
+VLAN Name                             Status    Ports
+---- -------------------------------- --------- -------------------------------
+10   Data_VLAN                        active    Fa0/1, Fa0/2",Encapsulation dot1Q tag 100 does not match target VLAN 10 on subinterface G0/0.10
+NET-022,HSRP routers both acting as Active (dual active condition),R1 (G0/0) -- LAN -- R2 (G0/0),HSRP,HIGH,"R1# show standby brief
+                     P Indicates configured to preempt.
+                     |
+Interface   Grp  Pri P State   Active          Standby         Virtual IP
+Gi0/0       1    110 P Active  local           unknown         192.168.1.254
+
+R2# show standby brief
+Interface   Grp  Pri P State   Active          Standby         Virtual IP
+Gi0/0       1    100   Active  local           unknown         192.168.1.254
+
+R1# show running-config interface GigabitEthernet0/0 | include standby
+ standby 1 ip 192.168.1.254
+ standby 1 priority 110
+ standby 1 preempt
+ standby 1 authentication cisco123
+
+R2# show running-config interface GigabitEthernet0/0 | include standby
+ standby 1 ip 192.168.1.254
+ standby 1 priority 100
+ standby 1 authentication secret456",HSRP authentication string mismatch (cisco123 vs secret456) causing split-brain Active state
+NET-023,Spanning tree loop suspected / suboptimal root bridge elected,SW1 -- SW2 -- SW3,STP,MEDIUM,"SW1# show spanning-tree vlan 1
+VLAN0001
+  Spanning tree enabled protocol ieee
+  Root ID    Priority    32769
+             Address     0001.9644.0101
+             Cost        19
+             Port        1 (FastEthernet0/1)
+
+SW3# show spanning-tree vlan 1
+VLAN0001
+  Spanning tree enabled protocol ieee
+  Root ID    Priority    4097
+             Address     0009.7c12.3300
+             This bridge is the root",Core switch SW1 not elected STP root bridge because SW3 has lower priority 4096
+NET-024,External users unable to access internal DMZ Web Server via static NAT,External Client -- Edge Router -- DMZ Web Server (192.168.100.10),NAT,HIGH,"Edge_RTR# show ip nat translations
+Edge_RTR# show running-config | include ip nat
+ip nat inside source static 192.168.100.10 203.0.113.10
+ip nat inside source list 1 interface GigabitEthernet0/1 overload
+
+Edge_RTR# show ip interface brief
+Interface                  IP-Address      OK? Method Status                Protocol
+GigabitEthernet0/0         192.168.100.1   YES manual up                    up
+GigabitEthernet0/1         203.0.113.1     YES manual up                    up
+
+Edge_RTR# show running-config interface GigabitEthernet0/0
+interface GigabitEthernet0/0
+ ip address 192.168.100.1 255.255.255.0",GigabitEthernet0/0 is missing ip nat inside command for DMZ interface
+NET-025,VLANs configured on VTP Server do not appear on VTP Client switch,SW_Core (VTP Server) -- SW_Access (VTP Client),VTP,MEDIUM,"SW_Core# show vtp status
+VTP Version capable             : 1 to 2
+VTP Operating Mode              : Server
+VTP Domain Name                 : CISCO_CORP
+VTP Pruning Mode                : Disabled
+
+SW_Access# show vtp status
+VTP Version capable             : 1 to 2
+VTP Operating Mode              : Client
+VTP Domain Name                 : CISCO_LAB
+VTP Pruning Mode                : Disabled",VTP domain name mismatch (CISCO_CORP vs CISCO_LAB)
+NET-026,Network monitoring tool unable to discover neighbor device details,R1 (Gi0/0) -- Switch1 (Gi0/1),CDP,LOW,"R1# show cdp neighbors
+Capability Codes: R - Router, T - Trans Bridge, B - Source Route Bridge
+                  S - Switch, H - Host, I - IGMP, r - Repeater, P - Phone
+Device ID    Local Intrfce   Holdtme    Capability   Platform    Port ID
+
+R1# show cdp
+% CDP is not enabled
+
+R1# show running-config | include cdp
+no cdp run",CDP is globally disabled on R1 (no cdp run)
+NET-027,OSPF router not advertising 192.168.20.0/24 subnet due to inverted mask,R1 (G0/1: 192.168.20.1/24) -- OSPF Area 0,OSPF,HIGH,"R1# show running-config | section router ospf
+router ospf 1
+ router-id 1.1.1.1
+ network 192.168.10.0 0.0.0.255 area 0
+ network 192.168.20.0 255.255.255.0 area 0
+
+R1# show ip ospf interface brief
+Interface    PID   Area            IP Address/Mask    Cost  State Nbrs F/C
+Gi0/0        1     0               192.168.10.1/24    1     BDR   1/1",Incorrect wildcard mask in OSPF network statement (255.255.255.0 instead of 0.0.0.255)
+NET-028,Serial link line protocol is down between R1 and R2 back-to-back lab,R1 (DCE: Serial0/0/0) -- Serial Cable -- R2 (DTE: Serial0/0/0),Serial / WAN,HIGH,"R1# show controllers serial 0/0/0
+Interface Serial0/0/0
+Hardware is PowerQUICC MPC860
+DCE V.35, no clock detected
+
+R1# show interfaces Serial0/0/0
+Serial0/0/0 is up, line protocol is down
+  Hardware is PowerQUICC Serial
+  Internet address is 10.0.0.1/30
+  MTU 1500 bytes, BW 1544 Kbit/sec
+
+R1# show running-config interface Serial0/0/0
+interface Serial0/0/0
+ ip address 10.0.0.1 255.255.255.252",Missing clock rate on DCE Serial interface Serial0/0/0
+NET-029,Workstation can ping external IP 8.8.8.8 but cannot browse internet domain names,Client PC -- Switch1 -- Router1 (DHCP Server / Gateway),DHCP / DNS,MEDIUM,"Client# ipconfig /all
+   Physical Address. . . . . . . . . : 0050.7966.6801
+   IP Address. . . . . . . . . . . . : 192.168.1.55
+   Subnet Mask . . . . . . . . . . . : 255.255.255.0
+   Default Gateway . . . . . . . . . : 192.168.1.1
+   DNS Servers . . . . . . . . . . . : 192.168.1.250
+
+R1# show running-config | section ip dhcp pool
+ip dhcp pool LAN_POOL
+ network 192.168.1.0 255.255.255.0
+ default-router 192.168.1.1
+ dns-server 192.168.1.250
+
+R1# ping 192.168.1.250
+Type escape sequence to abort.
+.....
+Success rate is 0 percent (0/5)",DHCP pool provides unreachable DNS server IP 192.168.1.250
+NET-030,EtherChannel Port-Channel1 bundle down due to channel-group protocol mismatch,SW1 (Fa0/1, Fa0/2) -- SW2 (Fa0/1, Fa0/2),EtherChannel,HIGH,"SW1# show etherchannel summary
+Flags:  D - down        P - bundled in port-channel
+        I - stand-alone s - suspended
+Group  Port-channel  Protocol    Ports
+------+-------------+-----------+-----------------------------------------------
+1      Po1(SD)         LACP      Fa0/1(D)    Fa0/2(D)
+
+SW1# show running-config interface FastEthernet0/1
+interface FastEthernet0/1
+ channel-group 1 mode active
+
+SW2# show running-config interface FastEthernet0/1
+interface FastEthernet0/1
+ channel-group 1 mode desirable",EtherChannel protocol mismatch between LACP (mode active) on SW1 and PAgP (mode desirable) on SW2
